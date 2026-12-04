@@ -1,19 +1,30 @@
+package com.dreamstarnova43.standby43
+
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.view.KeyEvent
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+
 class StandbyActivity : AppCompatActivity() {
-    private val countdownSeconds = 3 * 60L
+    private val countdownMillis = 3 * 60 * 1000L
     private var countDownTimer: CountDownTimer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_standby)
 
-        countDownTimer = object : CountDownTimer(countdownSeconds * 1000, 1000) {
+        countDownTimer = object : CountDownTimer(countdownMillis, 1000) {
             override fun onTick(millisUntilFinished: Long) {
                 val seconds = (millisUntilFinished / 1000).coerceAtLeast(0)
-                findViewById<TextView>(R.id.countdown).text = String.format("%02d:%02d", seconds / 60, seconds % 60)
+                findViewById<TextView>(R.id.countdown).text =
+                    String.format("%02d:%02d", seconds / 60, seconds % 60)
             }
 
             override fun onFinish() {
-                tryStandbyOrFinish()
+                tryStandby()
             }
         }.start()
     }
@@ -21,24 +32,24 @@ class StandbyActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             countDownTimer?.cancel()
-            finish()
+            finishAndRemoveTask()
             return true
         }
         return super.dispatchKeyEvent(event)
     }
 
-    private fun tryStandbyOrFinish() {
-        val devicePolicyManager = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
-        val adminComponent = ComponentName(this, StandbyDeviceAdminReceiver::class.java)
+    private fun tryStandby() {
+        val policy = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        val admin = ComponentName(this, StandbyDeviceAdminReceiver::class.java)
 
-        if (devicePolicyManager.isAdminActive(adminComponent)) {
-            try {
-                devicePolicyManager.lockNow()
-            } catch (_: SecurityException) {
+        try {
+            if (policy.isAdminActive(admin)) {
+                policy.lockNow()
             }
+        } catch (_: SecurityException) {
         }
 
-        finish()
+        finishAndRemoveTask()
     }
 
     override fun onDestroy() {
